@@ -1169,15 +1169,17 @@ def build_webapp():
         }
 
         function updateSlotIndicator(slotPrefix) {
+            const name = (document.getElementById(`${slotPrefix}_name`)?.value || '').trim();
+            const rpl = (document.getElementById(`${slotPrefix}_rpl`)?.value || '').trim();
             const pj = document.getElementById(`${slotPrefix}_panjabi`)?.value || '';
             const sz = document.getElementById(`${slotPrefix}_size`)?.value || '';
             const badge = document.getElementById(`${slotPrefix}_check_badge`);
             if (!badge) return;
 
-            if (pj && sz) {
+            if (name && rpl.length === 6 && pj && sz) {
                 badge.innerHTML = `<span class="bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black px-2 py-0.5 rounded-full flex items-center gap-1 shadow-sm"><i class="fa-solid fa-circle-check text-emerald-600"></i> Complete</span>`;
-            } else if (pj || sz) {
-                badge.innerHTML = `<span class="bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold px-1.5 py-0.5 rounded-full flex items-center gap-1"><i class="fa-solid fa-clock text-amber-600"></i> Incomplete</span>`;
+            } else if (name || rpl || pj || sz) {
+                badge.innerHTML = `<span class="bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-sm"><i class="fa-solid fa-clock text-amber-600"></i> In Progress</span>`;
             } else {
                 badge.innerHTML = `<span class="text-slate-400 text-[10px] font-medium"><i class="fa-regular fa-circle"></i> Pending</span>`;
             }
@@ -1267,18 +1269,30 @@ def build_webapp():
             }
         }
 
-        function saveCurrentTerritoryClick() {
-            onDataChanged();
+        async function saveCurrentTerritoryClick() {
+            if (autoSyncTimeout) {
+                clearTimeout(autoSyncTimeout);
+                autoSyncTimeout = null;
+            }
+            onDataChanged(false);
             const r = REGION_MAP[currentRegionCode];
             const t = r ? r.territories[activeTerritoryIndex] : null;
             const name = t ? t.territory_name : 'Territory';
             const terrCode = t ? String(t.sap_territory_code) : '';
 
-            if (terrCode && t) {
-                syncTerritoryToCloud(terrCode, store[terrCode]);
+            const url = (cloudApiUrl && cloudApiUrl.startsWith('http')) ? cloudApiUrl : DEFAULT_CLOUD_URL;
+            if (terrCode && t && url) {
+                const cloudRes = await syncTerritoryToCloud(terrCode, store[terrCode]);
+                if (cloudRes && cloudRes.error) {
+                    showToast(`⚠️ ${name} saved locally, Google Sheet error: ${cloudRes.error}`);
+                } else {
+                    showToast(`✅ ${name} saved & synced to Google Sheet!`);
+                }
+            } else if (terrCode && t) {
+                showToast(`⚠️ ${name} saved locally ONLY (Cloud API URL not configured).`);
+            } else {
+                showToast(`✅ ${name} saved successfully!`);
             }
-
-            showToast(`✅ ${name} saved successfully!`);
         }
 
         function showToast(msg) {
@@ -1504,32 +1518,68 @@ def build_webapp():
             );
         }
 
-        async function syncTerritoryToCloud(terrCode, terrData) {
-            const url = (cloudApiUrl && cloudApiUrl.startsWith('http')) ? cloudApiUrl : DEFAULT_CLOUD_URL;
-            if (!url || !terrData || !terrCode) return;
-
-            if (isTerritoryDataEmpty(terrData)) {
-                console.log(`[Cloud Sync Guard] Skipped blank territory ${terrCode} to protect cloud data.`);
-                return;
-            }
-
+        async function postToCloudApi(url, payload) {
+            if (!url) return { sent: false, verified: false, error: 'Missing Cloud API URL' };
             try {
-                const payload = {
-                    action: "save_territory",
-                    sap_territory_code: String(terrCode).trim(),
-                    data: terrData
-                };
-
-                await fetch(url, {
+                const res = await fetch(url, {
                     method: 'POST',
-                    mode: 'no-cors',
+                    redirect: 'follow',
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                     body: JSON.stringify(payload)
                 });
-                console.log(`[Cloud Sync] Synced territory ${terrCode} to Google Sheet.`);
+                const text = await res.text();
+                try {
+                    const parsed = JSON.parse(text);
+                    if (parsed && parsed.status === 'error') {
+                        return { sent: true, verified: true, error: parsed.message || 'Apps Script error' };
+                    }
+                    if (parsed && parsed.status === 'success') {
+                        return { sent: true, verified: true, error: null, data: parsed };
+                    }
+                } catch (_) {
+                    // Non-JSON HTML (e.g. Google login page if not deployed as "Anyone")
+                    if (text && (text.includes('accounts.google.com') || text.includes('Sign in'))) {
+                        return { sent: true, verified: true, error: 'Apps Script requires "Who has access: Anyone"' };
+                    }
+                }
+                return { sent: true, verified: res.ok, error: res.ok ? null : `HTTP ${res.status}` };
             } catch (err) {
-                console.warn("[Cloud Sync] Note:", err);
+                // Fallback to opaque no-cors POST if browser blocks CORS redirect read
+                try {
+                    await fetch(url, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify(payload)
+                    });
+                    return { sent: true, verified: false, error: null };
+                } catch (fallbackErr) {
+                    return { sent: false, verified: false, error: fallbackErr.message || err.message };
+                }
             }
+        }
+
+        async function syncTerritoryToCloud(terrCode, terrData) {
+            const url = (cloudApiUrl && cloudApiUrl.startsWith('http')) ? cloudApiUrl : DEFAULT_CLOUD_URL;
+            if (!url || !terrData || !terrCode) return { sent: false, verified: false, error: null };
+
+            if (isTerritoryDataEmpty(terrData)) {
+                console.log(`[Cloud Sync Guard] Skipped blank territory ${terrCode} to protect cloud data.`);
+                return { sent: false, verified: false, skippedEmpty: true, error: null };
+            }
+
+            const payload = {
+                action: "save_territory",
+                sap_territory_code: String(terrCode).trim(),
+                data: terrData
+            };
+            const res = await postToCloudApi(url, payload);
+            if (res.error) {
+                console.warn("[Cloud Sync Error]:", res.error);
+            } else {
+                console.log(`[Cloud Sync] Synced territory ${terrCode} to Google Sheet.`);
+            }
+            return res;
         }
 
         async function pushAllStoredDataToGoogleSheet() {
@@ -1550,17 +1600,14 @@ def build_webapp():
             showToast("⏳ Pushing all submissions to Google Sheet...");
 
             try {
-                const payload = {
+                const res = await postToCloudApi(url, {
                     action: "save_batch",
                     batch: store
-                };
-
-                await fetch(url, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify(payload)
                 });
+                if (res.error) {
+                    alert(`❌ Google Sheet returned an error: ${res.error}`);
+                    return;
+                }
 
                 showToast(`✅ Successfully pushed ${allCodes.length} territories to Google Sheet!`);
                 alert(`✅ Successfully pushed ${allCodes.length} territory submissions to your Google Sheet in Google Drive!`);
@@ -1638,8 +1685,10 @@ def build_webapp():
                 for (let k in json.store) {
                     const item = json.store[k];
                     if (item && typeof item === 'object') {
-                        store[k] = Object.assign(store[k] || {}, item);
-                        if (!isTerritoryDataEmpty(item)) {
+                        if (isTerritoryDataEmpty(item)) {
+                            delete store[k];
+                        } else {
+                            store[k] = Object.assign(store[k] || {}, item);
                             populatedCount++;
                         }
                     }
@@ -1956,16 +2005,14 @@ def build_webapp():
 
             const url = (cloudApiUrl && cloudApiUrl.startsWith('http')) ? cloudApiUrl : DEFAULT_CLOUD_URL;
             if (url) {
-                try {
-                    await fetch(url, {
-                        method: 'POST',
-                        mode: 'no-cors',
-                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                        body: JSON.stringify({ action: "delete_region", sap_region_code: regCode })
-                    });
-                } catch(e) {
-                    console.warn("[Cloud Delete Region]:", e);
+                const delRes = await postToCloudApi(url, { action: "delete_region", sap_region_code: regCode });
+                if (delRes.error) {
+                    alert(`⚠️ Cleared locally, but Google Sheet reported: ${delRes.error}`);
+                    return;
                 }
+            } else {
+                alert(`⚠️ Cleared locally ONLY — Google Sheet was not updated because Cloud API URL is not configured.`);
+                return;
             }
 
             alert(`🗑️ All data for ${r.region_name} has been cleared.`);
@@ -1978,24 +2025,43 @@ def build_webapp():
                 return;
             }
 
+            if (autoSyncTimeout) {
+                clearTimeout(autoSyncTimeout);
+                autoSyncTimeout = null;
+            }
+
             showToast("⏳ Resetting all campaign data...");
 
             store = {};
             localStorage.removeItem(STORAGE_KEYS.STORE);
             localStorage.removeItem(STORAGE_KEYS.SESSION);
 
+            let cloudMsg = "";
             const url = (cloudApiUrl && cloudApiUrl.startsWith('http')) ? cloudApiUrl : DEFAULT_CLOUD_URL;
             if (url) {
+                const postRes = await postToCloudApi(url, { action: "reset_all" });
+                let sheetPopulated = null;
                 try {
-                    await fetch(url, {
-                        method: 'POST',
-                        mode: 'no-cors',
-                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                        body: JSON.stringify({ action: "reset_all" })
-                    });
-                } catch(e) {
-                    console.warn("[Cloud Reset All]:", e);
+                    const sep = url.includes('?') ? '&' : '?';
+                    const verifyJson = await fetch(`${url}${sep}action=get_all&_t=${Date.now()}`).then(r => r.json()).catch(() => fetchCloudDataJsonp(url));
+                    if (verifyJson && verifyJson.status === 'success') {
+                        sheetPopulated = typeof verifyJson.populated_territories === 'number'
+                            ? verifyJson.populated_territories
+                            : Object.values(verifyJson.store || {}).filter(v => !isTerritoryDataEmpty(v)).length;
+                    }
+                } catch (_) {}
+
+                if (postRes.error) {
+                    cloudMsg = `\\n\\n⚠️ Google Sheet Error: ${postRes.error}`;
+                } else if (sheetPopulated !== null && sheetPopulated > 0) {
+                    cloudMsg = `\\n\\n⚠️ Warning: Local data was cleared, but Google Sheet still shows ${sheetPopulated} entries. Please update & re-deploy Google_Apps_Script_Backend.js (Manage deployments → New version, 'Anyone' access).`;
+                } else if (sheetPopulated === 0) {
+                    cloudMsg = `\\n\\n✅ Verified: Google Sheet was also cleared successfully!`;
+                } else {
+                    cloudMsg = `\\n\\n✅ Reset signal sent to Google Sheet.`;
                 }
+            } else {
+                cloudMsg = `\\n\\n⚠️ Note: Local portal data was cleared ONLY. Google Sheet was NOT cleared because Cloud API URL is not configured on this portal yet (open Admin → Google Drive / Cloud API to connect it).`;
             }
 
             renderAdminKpisAndSummaries();
@@ -2006,8 +2072,8 @@ def build_webapp():
                 renderTerritoryTabs();
                 selectTerritoryTab(activeTerritoryIndex, false);
             }
-            showToast("✅ All campaign data reset!");
-            alert("🗑️ All campaign data has been completely reset!");
+            showToast(cloudMsg.includes('⚠️') ? "⚠️ Local reset done — check Google Sheet notice" : "✅ All campaign data reset!");
+            alert(`🗑️ All local campaign data has been reset.${cloudMsg}`);
         }
 
         function computeSizeCounts(targetStore) {

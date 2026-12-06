@@ -39,7 +39,9 @@ function fixAndRestoreStatusColumn() {
       .setHorizontalAlignment("center").setVerticalAlignment("middle").setFontWeight("bold");
   }
 
-  ss.toast("Territory Status column & formulas successfully restored!", "Success", 5);
+  try {
+    ss.toast("Territory Status column & formulas successfully restored!", "Success", 5);
+  } catch (toastErr) {}
 }
 
 function restoreHeaders() {
@@ -226,6 +228,7 @@ function updateTerritoryInSheets(ss, terrCode, d) {
       sheet.getRange(i + 3, 12).setNumberFormat("@");
       sheet.getRange(i + 3, 14).setNumberFormat("@");
       targetRange.setValues([rowVals]);
+      SpreadsheetApp.flush();
       break;
     }
   }
@@ -244,11 +247,12 @@ function clearRegionSheetData(ss, regCode) {
       sheet.getRange(i + 3, 7, 1, 9).setValues([emptyRow]);
     }
   }
+  SpreadsheetApp.flush();
 }
 
 function clearAllSheetData(ss) {
   var sheet = getOrCreateSheet(ss);
-  fixAndRestoreStatusColumn();
+  restoreHeaders();
 
   var lr = sheet.getLastRow();
   if (lr > 2) {
@@ -259,4 +263,5 @@ function clearAllSheetData(ss) {
     }
     sheet.getRange(3, 15, lr - 2, 1).setValues(statusReset);
   }
+  SpreadsheetApp.flush();
 }
