@@ -1,9 +1,9 @@
-"""Generate a clean 1-page printable A4 PDF catalogue for Exium MUPS 1Q'27 Eid Panjabi.
+"""Generate a clean 1-page printable A4 PDF catalogue for 1Q'27 Eid Panjabi.
 
 Modeled on Page 1 of the 4Q'26 Sweater catalogue: minimalist white layout,
-Exium MUPS + INFINITY Mega Mall branding, prominently displayed Color names
-(without vendor/campaign codes or extra details), and printable Size checkboxes
-(38-48) on a single page.
+INFINITY Mega Mall branding, prominently displayed Color names (without
+vendor/campaign codes or extra details), and printable Size checkboxes (38-48)
+on a single page.
 """
 
 import base64
@@ -15,7 +15,6 @@ from playwright.sync_api import sync_playwright
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 OUTPUT_PDF = os.path.join(BASE_DIR, "Catalogue_Exium_MUPS_Eid_Panjabi_1Q27.pdf")
-EXIUM_LOGO_PATH = os.path.join(BASE_DIR, "Exium MUPS Logo.png")
 INFINITY_LOGO_PATH = os.path.join(BASE_DIR, "Image", "Infinity Logo.png")
 
 PANJABI_ITEMS = [
@@ -96,7 +95,6 @@ def build_cards_html() -> str:
 
 def build_html() -> str:
     """Build the single-page A4 HTML document."""
-    exium_uri = to_data_uri(EXIUM_LOGO_PATH)
     infinity_uri = to_data_uri(INFINITY_LOGO_PATH)
     cards_html = build_cards_html()
 
@@ -104,7 +102,7 @@ def build_html() -> str:
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>Exium MUPS — Eid Panjabi Catalogue</title>
+<title>INFINITY Mega Mall — Eid Panjabi Catalogue</title>
 <style>
   @page {{
     size: A4 portrait;
@@ -157,8 +155,7 @@ def build_html() -> str:
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 14px;
-    padding: 5.5px 20px;
+    padding: 6px 24px;
     border: 1.1px solid #cbd5e1;
     border-radius: 9px;
     background: #ffffff;
@@ -166,21 +163,8 @@ def build_html() -> str:
     margin-bottom: 3.8mm;
   }}
 
-  .brand-pill img.logo-exium {{
-    height: 21px;
-    width: auto;
-    display: block;
-    object-fit: contain;
-  }}
-
-  .brand-divider {{
-    width: 1.2px;
-    height: 22px;
-    background: #cbd5e1;
-  }}
-
   .brand-pill img.logo-infinity {{
-    height: 22px;
+    height: 23px;
     width: auto;
     display: block;
     object-fit: contain;
@@ -350,8 +334,6 @@ def build_html() -> str:
     <header class="top-header">
       <div class="catalogue-title">CATALOGUE</div>
       <div class="brand-pill">
-        <img class="logo-exium" src="{exium_uri}" alt="Exium MUPS" />
-        <span class="brand-divider"></span>
         <img class="logo-infinity" src="{infinity_uri}" alt="INFINITY Mega Mall" />
       </div>
       <div class="header-rule"></div>
