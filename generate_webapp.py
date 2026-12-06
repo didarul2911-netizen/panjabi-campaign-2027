@@ -437,6 +437,9 @@ def build_webapp():
                             </div>
                         </div>
                         <div class="flex items-center gap-2 flex-shrink-0">
+                            <span id="cloud-sync-pill" class="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 whitespace-nowrap">
+                                <i class="fa-solid fa-cloud"></i><span>Cloud Ready</span>
+                            </span>
                             <button onclick="saveCurrentTerritoryClick()" class="px-3.5 sm:px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black rounded-xl flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 transition active:scale-95">
                                 <i class="fa-solid fa-floppy-disk text-xs"></i>
                                 <span>Save</span>
@@ -791,13 +794,21 @@ def build_webapp():
         const PANJABI_CODES = ["01/27", "02/27", "04/27", "05/27", "08/27"];
         const PANJABI_SIZES = ["38", "40", "42", "44", "46", "48"];
 
+        const CLOUD_URL_BUILD_TAG = "20261206_gas_live_v1";
         const STORAGE_KEYS = {
             STORE: 'EXIUM_PANJABI_2027_STORE',
             REGION_LOCKS: 'EXIUM_PANJABI_2027_REGION_LOCKS',
             GLOBAL_ACCESS: 'EXIUM_PANJABI_2027_GLOBAL_ACCESS',
             CLOUD_URL: 'EXIUM_PANJABI_2027_CLOUD_URL',
+            CLOUD_URL_TAG: 'EXIUM_PANJABI_2027_CLOUD_URL_TAG',
             SESSION: 'EXIUM_PANJABI_2027_ACTIVE_SESSION'
         };
+
+        // Ensure browsers that cached pre-embed blank/stale Cloud URL pick up DEFAULT_CLOUD_URL automatically
+        if (DEFAULT_CLOUD_URL && localStorage.getItem(STORAGE_KEYS.CLOUD_URL_TAG) !== CLOUD_URL_BUILD_TAG) {
+            localStorage.setItem(STORAGE_KEYS.CLOUD_URL, DEFAULT_CLOUD_URL);
+            localStorage.setItem(STORAGE_KEYS.CLOUD_URL_TAG, CLOUD_URL_BUILD_TAG);
+        }
 
         let store = JSON.parse(localStorage.getItem(STORAGE_KEYS.STORE) || '{}');
         let regionLocks = JSON.parse(localStorage.getItem(STORAGE_KEYS.REGION_LOCKS) || '{}');
@@ -809,6 +820,8 @@ def build_webapp():
         let isAdminLoggedIn = false;
         let currentAdminRegionFilter = 'all';
         let autoSyncTimeout = null;
+        let pendingSyncTerrCode = null;
+        let editedInCurrentSession = new Set();
 
         function extractPanjabiCode(val) {
             if (!val) return '';
@@ -942,6 +955,7 @@ def build_webapp():
             }
 
             currentRegionCode = code;
+            editedInCurrentSession.clear();
             const r = REGION_MAP[code];
 
             localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify({
@@ -962,19 +976,25 @@ def build_webapp():
             }
             scrollToTop(false);
 
-            // Pull latest cloud data in background and refresh view
+            // Pull latest cloud data in background and refresh only unedited territories
             pullCloudData(false).then(res => {
-                if (res && res.success && currentRegionCode) {
+                if (res && res.success && currentRegionCode === code) {
+                    const activeTerr = REGION_MAP[code].territories[activeTerritoryIndex];
+                    const activeCode = activeTerr ? String(activeTerr.sap_territory_code) : null;
                     renderTerritoryTabs();
-                    selectTerritoryTab(activeTerritoryIndex, false);
+                    if (!activeCode || !editedInCurrentSession.has(activeCode)) {
+                        selectTerritoryTab(activeTerritoryIndex, false);
+                    }
                 }
             });
         }
 
         function exitRegionWorkspace() {
             onDataChanged(false);
+            flushPendingAutoSync();
             localStorage.removeItem(STORAGE_KEYS.SESSION);
             currentRegionCode = null;
+            editedInCurrentSession.clear();
             document.getElementById('workspace-view').classList.add('hidden');
             document.getElementById('selection-view').classList.remove('hidden');
             const passInput = document.getElementById('region-password');
@@ -1073,7 +1093,11 @@ def build_webapp():
         }
 
         function selectTerritoryTab(idx, shouldScroll = true) {
+            if (currentRegionCode && REGION_MAP[currentRegionCode] && idx !== activeTerritoryIndex) {
+                flushPendingAutoSync();
+            }
             activeTerritoryIndex = idx;
+            setCloudSyncPill('idle');
             renderTerritoryTabs();
 
             const r = REGION_MAP[currentRegionCode];
@@ -1185,18 +1209,53 @@ def build_webapp():
             }
         }
 
-        function triggerAutoSync() {
+        function setCloudSyncPill(state, detail = '') {
+            const pill = document.getElementById('cloud-sync-pill');
+            if (!pill) return;
+            if (state === 'syncing') {
+                pill.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 whitespace-nowrap';
+                pill.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Syncing Sheet...</span>';
+            } else if (state === 'synced') {
+                pill.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 whitespace-nowrap';
+                pill.innerHTML = '<i class="fa-solid fa-circle-check"></i><span>Sheet Synced</span>';
+            } else if (state === 'error') {
+                pill.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-400/40 whitespace-nowrap';
+                pill.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i><span>${detail || 'Sync Error'}</span>`;
+            } else {
+                pill.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 whitespace-nowrap';
+                pill.innerHTML = '<i class="fa-solid fa-cloud"></i><span>Cloud Ready</span>';
+            }
+        }
+
+        function flushPendingAutoSync() {
+            if (autoSyncTimeout) {
+                clearTimeout(autoSyncTimeout);
+                autoSyncTimeout = null;
+            }
+            if (pendingSyncTerrCode) {
+                const codeToFlush = pendingSyncTerrCode;
+                pendingSyncTerrCode = null;
+                if (store[codeToFlush] && !isTerritoryDataEmpty(store[codeToFlush])) {
+                    syncTerritoryToCloud(codeToFlush, store[codeToFlush]);
+                }
+            }
+        }
+
+        function triggerAutoSync(terrCode) {
+            if (!terrCode) return;
+            const targetCode = String(terrCode);
+            if (pendingSyncTerrCode && pendingSyncTerrCode !== targetCode) {
+                flushPendingAutoSync();
+            }
+            pendingSyncTerrCode = targetCode;
+            setCloudSyncPill('syncing');
             if (autoSyncTimeout) clearTimeout(autoSyncTimeout);
             autoSyncTimeout = setTimeout(() => {
-                if (currentRegionCode && REGION_MAP[currentRegionCode]) {
-                    const r = REGION_MAP[currentRegionCode];
-                    const t = r.territories[activeTerritoryIndex];
-                    if (t) {
-                        const terrCode = String(t.sap_territory_code);
-                        syncTerritoryToCloud(terrCode, store[terrCode]);
-                    }
-                }
-            }, 1200);
+                autoSyncTimeout = null;
+                const codeToSync = pendingSyncTerrCode || targetCode;
+                pendingSyncTerrCode = null;
+                syncTerritoryToCloud(codeToSync, store[codeToSync]);
+            }, 700);
         }
 
         function updateC2DynamicCounter() {
@@ -1229,6 +1288,7 @@ def build_webapp():
             const r = REGION_MAP[currentRegionCode];
             const t = r.territories[activeTerritoryIndex];
             const terrCode = String(t.sap_territory_code);
+            editedInCurrentSession.add(terrCode);
 
             const terrData = {
                 c2_d1_name: document.getElementById('c2_d1_name')?.value.trim() || '',
@@ -1265,7 +1325,7 @@ def build_webapp():
             updateC2DynamicCounter();
             renderTerritoryTabs();
             if (shouldSync && !isTerritoryDataEmpty(terrData)) {
-                triggerAutoSync();
+                triggerAutoSync(terrCode);
             }
         }
 
@@ -1274,6 +1334,7 @@ def build_webapp():
                 clearTimeout(autoSyncTimeout);
                 autoSyncTimeout = null;
             }
+            pendingSyncTerrCode = null;
             onDataChanged(false);
             const r = REGION_MAP[currentRegionCode];
             const t = r ? r.territories[activeTerritoryIndex] : null;
@@ -1340,6 +1401,7 @@ def build_webapp():
 
         function navigateTerritory(dir) {
             onDataChanged(false);
+            flushPendingAutoSync();
             const r = REGION_MAP[currentRegionCode];
             const nextIdx = activeTerritoryIndex + dir;
             if (nextIdx >= 0 && nextIdx < r.territories.length) {
@@ -1466,10 +1528,12 @@ def build_webapp():
             cloudApiUrl = url || DEFAULT_CLOUD_URL;
             if (cloudApiUrl) {
                 localStorage.setItem(STORAGE_KEYS.CLOUD_URL, cloudApiUrl);
+                localStorage.setItem(STORAGE_KEYS.CLOUD_URL_TAG, CLOUD_URL_BUILD_TAG);
                 showCloudTestResult("✅ Cloud URL saved to local session. Testing connection...", "text-emerald-300 bg-emerald-950/60");
                 testGoogleDriveConnection();
             } else {
                 localStorage.removeItem(STORAGE_KEYS.CLOUD_URL);
+                localStorage.removeItem(STORAGE_KEYS.CLOUD_URL_TAG);
                 showCloudTestResult("⚠️ Cleared Cloud URL. Paste a Google Apps Script Web App URL to enable cloud sync.", "text-amber-300 bg-amber-950/60");
             }
         }
@@ -1561,13 +1625,17 @@ def build_webapp():
 
         async function syncTerritoryToCloud(terrCode, terrData) {
             const url = (cloudApiUrl && cloudApiUrl.startsWith('http')) ? cloudApiUrl : DEFAULT_CLOUD_URL;
-            if (!url || !terrData || !terrCode) return { sent: false, verified: false, error: null };
+            if (!url || !terrData || !terrCode) {
+                if (!url) setCloudSyncPill('error', 'No Cloud URL');
+                return { sent: false, verified: false, error: null };
+            }
 
             if (isTerritoryDataEmpty(terrData)) {
                 console.log(`[Cloud Sync Guard] Skipped blank territory ${terrCode} to protect cloud data.`);
                 return { sent: false, verified: false, skippedEmpty: true, error: null };
             }
 
+            setCloudSyncPill('syncing');
             const payload = {
                 action: "save_territory",
                 sap_territory_code: String(terrCode).trim(),
@@ -1576,8 +1644,10 @@ def build_webapp():
             const res = await postToCloudApi(url, payload);
             if (res.error) {
                 console.warn("[Cloud Sync Error]:", res.error);
+                setCloudSyncPill('error', 'Sync Failed');
             } else {
                 console.log(`[Cloud Sync] Synced territory ${terrCode} to Google Sheet.`);
+                setCloudSyncPill('synced');
             }
             return res;
         }
@@ -2029,6 +2099,8 @@ def build_webapp():
                 clearTimeout(autoSyncTimeout);
                 autoSyncTimeout = null;
             }
+            pendingSyncTerrCode = null;
+            editedInCurrentSession.clear();
 
             showToast("⏳ Resetting all campaign data...");
 
