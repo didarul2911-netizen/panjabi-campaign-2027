@@ -905,6 +905,26 @@ def build_webapp():
             if (e.key === 'Enter') unlockRegion();
         }
 
+        function scrollToTop(smooth = false) {
+            const htmlEl = document.documentElement;
+            if (!smooth) {
+                const prevBehavior = htmlEl.style.scrollBehavior;
+                htmlEl.style.scrollBehavior = 'auto';
+                window.scrollTo(0, 0);
+                htmlEl.scrollTop = 0;
+                if (document.body) document.body.scrollTop = 0;
+                requestAnimationFrame(() => {
+                    window.scrollTo(0, 0);
+                    htmlEl.scrollTop = 0;
+                    if (document.body) document.body.scrollTop = 0;
+                    htmlEl.style.scrollBehavior = prevBehavior;
+                });
+            } else {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                htmlEl.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        }
+
         function unlockRegion(bypassCode = null, isRestoringSession = false) {
             const code = bypassCode || document.getElementById('select-region').value;
             const passInput = document.getElementById('region-password');
@@ -916,6 +936,10 @@ def build_webapp():
             }
 
             if (!REGION_MAP[code]) return;
+
+            if (document.activeElement && typeof document.activeElement.blur === 'function') {
+                document.activeElement.blur();
+            }
 
             currentRegionCode = code;
             const r = REGION_MAP[code];
@@ -934,8 +958,9 @@ def build_webapp():
 
             renderTerritoryTabs();
             if (!isRestoringSession) {
-                selectTerritoryTab(0, true);
+                selectTerritoryTab(0, false);
             }
+            scrollToTop(false);
 
             // Pull latest cloud data in background and refresh view
             pullCloudData(false).then(res => {
@@ -954,6 +979,7 @@ def build_webapp():
             document.getElementById('selection-view').classList.remove('hidden');
             const passInput = document.getElementById('region-password');
             if (passInput) passInput.value = '';
+            scrollToTop(false);
         }
 
         function renderTerritoryTabs() {
@@ -1115,12 +1141,7 @@ def build_webapp():
             updateC2DynamicCounter();
 
             if (shouldScroll) {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-                document.documentElement.scrollTo({ top: 0, behavior: 'smooth' });
-                const bannerEl = document.getElementById('active-territory-banner-card');
-                if (bannerEl) {
-                    bannerEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }
+                scrollToTop(true);
             }
         }
 
@@ -1309,8 +1330,6 @@ def build_webapp():
             const nextIdx = activeTerritoryIndex + dir;
             if (nextIdx >= 0 && nextIdx < r.territories.length) {
                 selectTerritoryTab(nextIdx, true);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-                document.documentElement.scrollTo({ top: 0, behavior: 'smooth' });
             }
         }
 
