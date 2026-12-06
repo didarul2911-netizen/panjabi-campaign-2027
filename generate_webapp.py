@@ -181,8 +181,8 @@ def build_webapp():
         z_esc = html.escape(z)
         zone_options += f'                        <option value="{z_esc}">{z_esc}</option>\n'
 
-    # Keep blank until user deploys dedicated Eid Panjabi Google Sheet Web App URL
-    DEFAULT_CLOUD_URL = ""
+    # Embedded live Google Apps Script Web App URL for automatic cloud sync across all devices
+    DEFAULT_CLOUD_URL = "https://script.google.com/macros/s/AKfycbyL3wfpjcNk8IXV4_qisM3IeclPuE8kPyQh40HEzkTKECEW2dzf0yh5QuNzk6r1vO1sOg/exec"
 
     doctor_cards_html = "\n\n".join([render_doctor_card(1), render_doctor_card(2)])
     catalog_cards_html = render_catalog_cards()
