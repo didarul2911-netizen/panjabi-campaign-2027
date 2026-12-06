@@ -1,0 +1,47 @@
+=================================================================================
+EXIUM 1Q'27 EID PANJABI CAMPAIGN - OFFICIAL EMAIL DRAFT & GUIDELINES
+=================================================================================
+
+Subject: [Action Required] Exium 1Q'27 Eid Panjabi Campaign - Doctor Selection & Sizing Collection
+
+Dear Regional Heads & Field Colleagues,
+
+Assalamu Alaikum / Greetings,
+
+We are pleased to announce our 1Q'27 Eid Panjabi Campaign. Under this campaign, we are presenting 5 exclusive Embroidered Eid Collection 2027 Panjabis across all 1,869 Territories.
+
+To ensure accuracy and speed, please coordinate with the respective doctors and submit only:
+- Doctor's Name
+- Doctor RPL ID (6-digit code)
+- Selected Panjabi Option
+- Size (38 to 48)
+
+---------------------------------------------------------------------------------
+1. CAMPAIGN STRUCTURE & ALLOCATION
+---------------------------------------------------------------------------------
+Campaign: Core Doctor Maximization
+- 2 Doctors per Territory -> 1 Panjabi per Doctor (2 Panjabis per Territory)
+- Total Allocation across 1,869 Territories: 3,738 Panjabis
+
+---------------------------------------------------------------------------------
+2. AVAILABLE PANJABI DESIGNS (5 OPTIONS)
+---------------------------------------------------------------------------------
+- 01/27 - Maroon      : Maroon Striped with Embroidered Collar & Placket (Sizes: 38 - 48)
+- 02/27 - Dark Brown  : Dark Brown Textured with Embroidered Collar & Placket (Sizes: 38 - 48)
+- 04/27 - Dark Ash    : Dark Ash Solid with Contrasting Embroidered Collar & Placket (Sizes: 38 - 48)
+- 05/27 - White       : White Self-Textured with Embroidered Collar & Placket (Sizes: 38 - 48)
+- 08/27 - Light Ash   : Light Ash Textured with Embroidered Collar & Placket (Sizes: 38 - 48)
+
+---------------------------------------------------------------------------------
+3. HOW TO SUBMIT VIA WEB PORTAL
+---------------------------------------------------------------------------------
+1. Open the Web Portal Link: https://didarul2911-netizen.github.io/panjabi-campaign-2027/ (or open Panjabi_Campaign_Portal.html locally).
+2. Select your Zone (35 Zones) and Region (252 Regions).
+3. Enter your 5-digit SAP Region Code as password and click Login.
+4. For each Territory, enter Doctor 1 & Doctor 2 (Name, 6-digit RPL ID, Panjabi Option, Size).
+5. Click Save / Save Territory and Next to proceed.
+
+Regards,
+Marketing & Sales Operations
+Exium Pharmaceuticals
+=================================================================================
