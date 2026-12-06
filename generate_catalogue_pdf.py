@@ -129,7 +129,7 @@ def build_html() -> str:
   .page {{
     width: 210mm;
     height: 297mm;
-    padding: 9mm 12mm 9mm 12mm;
+    padding: 8mm 12mm 8.5mm 12mm;
     display: flex;
     flex-direction: column;
     background: #ffffff;
@@ -148,23 +148,23 @@ def build_html() -> str:
     letter-spacing: 0.08em;
     color: #0077b6;
     line-height: 1.05;
-    margin-bottom: 3.2mm;
+    margin-bottom: 2.8mm;
   }}
 
   .brand-pill {{
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 6px 24px;
+    padding: 7px 30px;
     border: 1.1px solid #cbd5e1;
-    border-radius: 9px;
+    border-radius: 10px;
     background: #ffffff;
     box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
-    margin-bottom: 3.8mm;
+    margin-bottom: 3.4mm;
   }}
 
   .brand-pill img.logo-infinity {{
-    height: 23px;
+    height: 36px;
     width: auto;
     display: block;
     object-fit: contain;
@@ -174,7 +174,7 @@ def build_html() -> str:
     width: 100%;
     height: 2px;
     background: #0077b6;
-    margin-bottom: 3.4mm;
+    margin-bottom: 3.2mm;
   }}
 
   .section-bar {{
@@ -220,7 +220,7 @@ def build_html() -> str:
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 3mm;
+    gap: 2.7mm;
   }}
 
   .product-card {{
@@ -288,11 +288,12 @@ def build_html() -> str:
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 11px;
+    gap: 16px;
     background: #f8fafc;
     border: 1.15px solid #cbd5e1;
     border-radius: 7px;
-    padding: 6.5px 15px;
+    padding: 7px 22px;
+    white-space: nowrap;
   }}
 
   .size-label {{
@@ -306,13 +307,13 @@ def build_html() -> str:
   .size-options {{
     display: inline-flex;
     align-items: center;
-    gap: 12px;
+    gap: 24px;
   }}
 
   .size-option {{
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
     font-size: 10.5pt;
     font-weight: 700;
     color: #1e293b;
