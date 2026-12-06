@@ -822,6 +822,20 @@ def build_webapp():
         let autoSyncTimeout = null;
         let pendingSyncTerrCode = null;
         let editedInCurrentSession = new Set();
+        let dataVersionEpoch = 0;
+        let isMasterResetting = false;
+
+        window.addEventListener('storage', (evt) => {
+            if (evt.key === STORAGE_KEYS.STORE) {
+                dataVersionEpoch++;
+                store = JSON.parse(evt.newValue || '{}');
+                if (isAdminLoggedIn) showAdminDashboard();
+                if (currentRegionCode) {
+                    renderTerritoryTabs();
+                    selectTerritoryTab(activeTerritoryIndex, false);
+                }
+            }
+        });
 
         function extractPanjabiCode(val) {
             if (!val) return '';
@@ -1727,7 +1741,9 @@ def build_webapp():
                 }
                 return null;
             }
+            if (isMasterResetting) return { success: false, staleAborted: true, count: 0 };
 
+            const myEpoch = dataVersionEpoch;
             if (showFeedback) showToast("🔄 Fetching latest live data from Google Sheet...");
 
             let json = null;
@@ -1750,9 +1766,18 @@ def build_webapp():
                 }
             }
 
+            if (myEpoch !== dataVersionEpoch || isMasterResetting) {
+                console.log("[Cloud Pull] Discarded stale cloud response captured before reset/clear.");
+                return { success: false, staleAborted: true, count: 0 };
+            }
+
             if (json && json.status === 'success' && json.store) {
                 let populatedCount = 0;
                 for (let k in json.store) {
+                    if (pendingSyncTerrCode && String(k) === String(pendingSyncTerrCode)) {
+                        populatedCount++;
+                        continue;
+                    }
                     const item = json.store[k];
                     if (item && typeof item === 'object') {
                         if (isTerritoryDataEmpty(item)) {
@@ -2058,8 +2083,15 @@ def build_webapp():
             const r = REGION_MAP[regCode];
             if (!confirm(`Are you sure you want to delete all entries for ${r.region_name} (${regCode})?`)) return;
 
+            dataVersionEpoch++;
+            if (pendingSyncTerrCode && r.territories.some(t => String(t.sap_territory_code) === pendingSyncTerrCode)) {
+                if (autoSyncTimeout) { clearTimeout(autoSyncTimeout); autoSyncTimeout = null; }
+                pendingSyncTerrCode = null;
+            }
             r.territories.forEach(t => {
-                delete store[String(t.sap_territory_code)];
+                const tc = String(t.sap_territory_code);
+                delete store[tc];
+                editedInCurrentSession.delete(tc);
             });
 
             localStorage.setItem(STORAGE_KEYS.STORE, JSON.stringify(store));
@@ -2095,6 +2127,8 @@ def build_webapp():
                 return;
             }
 
+            isMasterResetting = true;
+            dataVersionEpoch++;
             if (autoSyncTimeout) {
                 clearTimeout(autoSyncTimeout);
                 autoSyncTimeout = null;
@@ -2108,34 +2142,6 @@ def build_webapp():
             localStorage.removeItem(STORAGE_KEYS.STORE);
             localStorage.removeItem(STORAGE_KEYS.SESSION);
 
-            let cloudMsg = "";
-            const url = (cloudApiUrl && cloudApiUrl.startsWith('http')) ? cloudApiUrl : DEFAULT_CLOUD_URL;
-            if (url) {
-                const postRes = await postToCloudApi(url, { action: "reset_all" });
-                let sheetPopulated = null;
-                try {
-                    const sep = url.includes('?') ? '&' : '?';
-                    const verifyJson = await fetch(`${url}${sep}action=get_all&_t=${Date.now()}`).then(r => r.json()).catch(() => fetchCloudDataJsonp(url));
-                    if (verifyJson && verifyJson.status === 'success') {
-                        sheetPopulated = typeof verifyJson.populated_territories === 'number'
-                            ? verifyJson.populated_territories
-                            : Object.values(verifyJson.store || {}).filter(v => !isTerritoryDataEmpty(v)).length;
-                    }
-                } catch (_) {}
-
-                if (postRes.error) {
-                    cloudMsg = `\\n\\n⚠️ Google Sheet Error: ${postRes.error}`;
-                } else if (sheetPopulated !== null && sheetPopulated > 0) {
-                    cloudMsg = `\\n\\n⚠️ Warning: Local data was cleared, but Google Sheet still shows ${sheetPopulated} entries. Please update & re-deploy Google_Apps_Script_Backend.js (Manage deployments → New version, 'Anyone' access).`;
-                } else if (sheetPopulated === 0) {
-                    cloudMsg = `\\n\\n✅ Verified: Google Sheet was also cleared successfully!`;
-                } else {
-                    cloudMsg = `\\n\\n✅ Reset signal sent to Google Sheet.`;
-                }
-            } else {
-                cloudMsg = `\\n\\n⚠️ Note: Local portal data was cleared ONLY. Google Sheet was NOT cleared because Cloud API URL is not configured on this portal yet (open Admin → Google Drive / Cloud API to connect it).`;
-            }
-
             renderAdminKpisAndSummaries();
             renderAdminZoneProgress();
             renderAdminProductionMatrix();
@@ -2144,6 +2150,39 @@ def build_webapp():
                 renderTerritoryTabs();
                 selectTerritoryTab(activeTerritoryIndex, false);
             }
+
+            let cloudMsg = "";
+            try {
+                const url = (cloudApiUrl && cloudApiUrl.startsWith('http')) ? cloudApiUrl : DEFAULT_CLOUD_URL;
+                if (url) {
+                    const postRes = await postToCloudApi(url, { action: "reset_all" });
+                    let sheetPopulated = null;
+                    try {
+                        const sep = url.includes('?') ? '&' : '?';
+                        const verifyJson = await fetch(`${url}${sep}action=get_all&_t=${Date.now()}`).then(r => r.json()).catch(() => fetchCloudDataJsonp(url));
+                        if (verifyJson && verifyJson.status === 'success') {
+                            sheetPopulated = typeof verifyJson.populated_territories === 'number'
+                                ? verifyJson.populated_territories
+                                : Object.values(verifyJson.store || {}).filter(v => !isTerritoryDataEmpty(v)).length;
+                        }
+                    } catch (_) {}
+
+                    if (postRes.error) {
+                        cloudMsg = `\\n\\n⚠️ Google Sheet Error: ${postRes.error}`;
+                    } else if (sheetPopulated !== null && sheetPopulated > 0) {
+                        cloudMsg = `\\n\\n⚠️ Warning: Local data was cleared, but Google Sheet still shows ${sheetPopulated} entries. Please update & re-deploy Google_Apps_Script_Backend.js (Manage deployments → New version, 'Anyone' access).`;
+                    } else if (sheetPopulated === 0) {
+                        cloudMsg = `\\n\\n✅ Verified: Google Sheet was also cleared successfully!`;
+                    } else {
+                        cloudMsg = `\\n\\n✅ Reset signal sent to Google Sheet.`;
+                    }
+                } else {
+                    cloudMsg = `\\n\\n⚠️ Note: Local portal data was cleared ONLY. Google Sheet was NOT cleared because Cloud API URL is not configured on this portal yet (open Admin → Google Drive / Cloud API to connect it).`;
+                }
+            } finally {
+                isMasterResetting = false;
+            }
+
             showToast(cloudMsg.includes('⚠️') ? "⚠️ Local reset done — check Google Sheet notice" : "✅ All campaign data reset!");
             alert(`🗑️ All local campaign data has been reset.${cloudMsg}`);
         }
