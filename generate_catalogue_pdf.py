@@ -1,9 +1,9 @@
 """Generate a clean 1-page printable A4 PDF catalogue for 1Q'27 Eid Panjabi.
 
 Modeled on Page 1 of the 4Q'26 Sweater catalogue: minimalist white layout,
-INFINITY Mega Mall branding, prominently displayed Color names (without
-vendor/campaign codes or extra details), and printable Size checkboxes (38-48)
-on a single page.
+LUBNAN branding, prominently displayed Color names (without vendor/campaign
+codes or extra details), and printable Size checkboxes (38-48) on a single
+page.
 """
 
 import base64
@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 OUTPUT_PDF = os.path.join(BASE_DIR, "Catalogue_Exium_MUPS_Eid_Panjabi_1Q27.pdf")
-INFINITY_LOGO_PATH = os.path.join(BASE_DIR, "Image", "Infinity Logo.png")
+LUBNAN_LOGO_PATH = os.path.join(BASE_DIR, "Image", "Lubnan Logo.png")
 
 PANJABI_ITEMS = [
     {
@@ -95,14 +95,14 @@ def build_cards_html() -> str:
 
 def build_html() -> str:
     """Build the single-page A4 HTML document."""
-    infinity_uri = to_data_uri(INFINITY_LOGO_PATH)
+    lubnan_uri = to_data_uri(LUBNAN_LOGO_PATH)
     cards_html = build_cards_html()
 
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>INFINITY Mega Mall — Eid Panjabi Catalogue</title>
+<title>LUBNAN — Eid Panjabi Catalogue</title>
 <style>
   @page {{
     size: A4 portrait;
@@ -155,19 +155,20 @@ def build_html() -> str:
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 7px 30px;
+    padding: 6px 14px;
     border: 1.1px solid #cbd5e1;
-    border-radius: 10px;
+    border-radius: 9px;
     background: #ffffff;
     box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
     margin-bottom: 3.4mm;
   }}
 
-  .brand-pill img.logo-infinity {{
-    height: 36px;
+  .brand-pill img.logo-brand {{
+    height: 34px;
     width: auto;
     display: block;
     object-fit: contain;
+    border-radius: 3px;
   }}
 
   .header-rule {{
@@ -201,7 +202,7 @@ def build_html() -> str:
   .section-brand-badge {{
     background: #ffffff;
     border-radius: 5px;
-    padding: 3.5px 10px;
+    padding: 3.5px 6px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -209,10 +210,11 @@ def build_html() -> str:
   }}
 
   .section-brand-badge img {{
-    height: 16.5px;
+    height: 17px;
     width: auto;
     display: block;
     object-fit: contain;
+    border-radius: 2px;
   }}
 
   .cards-list {{
@@ -335,7 +337,7 @@ def build_html() -> str:
     <header class="top-header">
       <div class="catalogue-title">CATALOGUE</div>
       <div class="brand-pill">
-        <img class="logo-infinity" src="{infinity_uri}" alt="INFINITY Mega Mall" />
+        <img class="logo-brand" src="{lubnan_uri}" alt="LUBNAN Ethnic Wear" />
       </div>
       <div class="header-rule"></div>
     </header>
@@ -343,7 +345,7 @@ def build_html() -> str:
     <div class="section-bar">
       <div class="section-bar-title">MEN'S EID PANJABI COLLECTION</div>
       <div class="section-brand-badge">
-        <img src="{infinity_uri}" alt="INFINITY Mega Mall" />
+        <img src="{lubnan_uri}" alt="LUBNAN Ethnic Wear" />
       </div>
     </div>
 
