@@ -35,7 +35,8 @@ Campaign: Core Doctor Maximization
 ---------------------------------------------------------------------------------
 3. HOW TO SUBMIT VIA WEB PORTAL
 ---------------------------------------------------------------------------------
-1. Open the Web Portal Link: https://didarul2911-netizen.github.io/panjabi-campaign-2027/ (or open Panjabi_Campaign_Portal.html locally).
+1. Open the Web Portal: https://tinyurl.com/exium-panjabi-2027 (or open Panjabi_Campaign_Portal.html locally).
+   Printable Catalogue PDF: https://tinyurl.com/eid-panjabi-catalogue-2027
 2. Select your Zone (35 Zones) and Region (252 Regions).
 3. Enter your 5-digit SAP Region Code as password and click Login.
 4. For each Territory, enter Doctor 1 & Doctor 2 (Name, 6-digit RPL ID, Panjabi Option, Size).

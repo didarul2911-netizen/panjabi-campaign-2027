@@ -42,7 +42,8 @@ Every Territory is allocated **2 Panjabis** under **Core Doctor Maximization**:
 
 ### 3. How to Submit Information via Web Portal
 
-1. Open the Web Portal Link: **https://didarul2911-netizen.github.io/panjabi-campaign-2027/** *(or open `Panjabi_Campaign_Portal.html` locally)*.
+1. Open the Web Portal: **https://tinyurl.com/exium-panjabi-2027** *(or open `Panjabi_Campaign_Portal.html` locally)*.
+   - **Printable Catalogue PDF:** **https://tinyurl.com/eid-panjabi-catalogue-2027**
 2. **Step 1:** Select your **Zone** (from 35 Zones).
 3. **Step 2:** Select your **Region** (from 252 Regions). Your name as Regional Head will appear automatically.
 4. **Step 3:** Enter your **5-digit SAP Region Code** as password and click **Login**.
